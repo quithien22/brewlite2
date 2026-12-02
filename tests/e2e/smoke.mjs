@@ -60,16 +60,37 @@ await step('GET /products', async () => {
   productId = inStock.id;
 });
 
+await step('POST /orders thiếu Idempotency-Key bị từ chối (400)', async () => {
+  const r = await call('/orders', {
+    method: 'POST',
+    body: { items: [{ productId, size: 'S', qty: 1 }] },
+  });
+  assert.equal(r.status, 400, JSON.stringify(r.data));
+});
+
+// POST /orders bắt buộc header Idempotency-Key (8–100 ký tự); cùng key sẽ trả lại đúng đơn cũ.
+const orderKey = randomUUID();
 let orderId;
 await step('POST /orders (đơn PENDING)', async () => {
   const r = await call('/orders', {
     method: 'POST',
     body: { items: [{ productId, size: 'S', qty: 1 }] },
+    headers: { 'Idempotency-Key': orderKey },
   });
   assert.equal(r.status, 201, JSON.stringify(r.data));
   orderId = r.data.id;
   assert.ok(orderId, 'đơn hàng không có id');
   assert.equal(r.data.status, 'PENDING');
+});
+
+await step('POST /orders lặp cùng Idempotency-Key trả lại đúng đơn cũ', async () => {
+  const r = await call('/orders', {
+    method: 'POST',
+    body: { items: [{ productId, size: 'S', qty: 1 }] },
+    headers: { 'Idempotency-Key': orderKey },
+  });
+  assert.equal(r.status, 201, JSON.stringify(r.data));
+  assert.equal(r.data.id, orderId, 'gửi lại cùng key phải trả về cùng một đơn, không tạo đơn mới');
 });
 
 const key = randomUUID();
