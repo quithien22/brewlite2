@@ -1,7 +1,9 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Get,
+  Headers,
   HttpCode,
   Param,
   ParseIntPipe,
@@ -24,10 +26,24 @@ import { OrdersService } from './orders.service';
 export class OrdersController {
   constructor(private readonly orders: OrdersService) {}
 
-  /** POST /orders — tạo đơn (PENDING) từ giỏ hàng */
+  /**
+   * POST /orders — tạo đơn (PENDING) từ giỏ hàng.
+   * Bắt buộc header `Idempotency-Key` (8–100 ký tự): gửi lại cùng key (bấm hai lần, retry
+   * khi mạng lỗi) thì trả lại đơn đã tạo, không tạo đơn mới.
+   */
   @Post()
-  create(@CurrentUser() user: AuthUser, @Body() dto: CreateOrderDto) {
-    return this.orders.create(user.id, dto);
+  create(
+    @CurrentUser() user: AuthUser,
+    @Headers('idempotency-key') idempotencyKey: string | undefined,
+    @Body() dto: CreateOrderDto,
+  ) {
+    const key = idempotencyKey?.trim();
+    if (!key || key.length < 8 || key.length > 100) {
+      throw new BadRequestException(
+        'Thiếu hoặc sai header Idempotency-Key (8–100 ký tự)',
+      );
+    }
+    return this.orders.create(user.id, dto, key);
   }
 
   /** GET /orders/me — lịch sử đơn của user (phải khai báo trước :id) */

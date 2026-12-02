@@ -112,8 +112,6 @@ export default function CheckoutView() {
     if (pending.status === "PAID") {
       clear();
       router.replace(`/orders/success?id=${pending.id}`);
-    } else if (pending.status === "PAYMENT_FAILED") {
-      router.replace(`/orders/failed?id=${pending.id}`);
     } else if (pending.status === "CANCELLED") {
       setPendingOrderId(null);
     }
@@ -121,7 +119,12 @@ export default function CheckoutView() {
 
   const totals = calcCartTotals(lines, coupon, pointsToUse, user?.loyaltyPoints ?? 0);
 
-  const resumable = pending && pending.status === "PENDING" && !dismissed ? pending : null;
+  // PAYMENT_FAILED cũng được tiếp tục: khách bấm "Thử lại" ở trang thất bại sẽ quay về đây
+  // để chọn lại phương thức (Ví / Thẻ) rồi thanh toán lại cùng đơn đó.
+  const resumable =
+    pending && (pending.status === "PENDING" || pending.status === "PAYMENT_FAILED") && !dismissed
+      ? pending
+      : null;
   const resumableMatches =
     resumable !== null &&
     matchesCart(resumable, lines, coupon?.code, totals.points, note);
@@ -282,6 +285,16 @@ export default function CheckoutView() {
       </p>
 
       <CartHoldNotice />
+
+      {activeOrder?.status === "PAYMENT_FAILED" && (
+        <div
+          role="status"
+          className="mb-5 rounded-lg bg-[#FFF3D6] px-4 py-3 text-sm text-[#8A5A00]"
+        >
+          Lần thanh toán trước chưa thành công. Bạn có thể chọn lại phương thức và thanh toán lại
+          đơn này.
+        </div>
+      )}
 
       <div className="grid items-start gap-6 lg:grid-cols-[1fr_380px] lg:gap-8">
         <div className="flex flex-col gap-4 sm:gap-6">
