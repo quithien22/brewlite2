@@ -154,8 +154,12 @@ export const api = {
       }),
   },
   orders: {
-    create: (body: CreateOrderBody) =>
-      request<Order>("/orders", { method: "POST", body }),
+    create: (body: CreateOrderBody, idempotencyKey: string) =>
+      request<Order>("/orders", {
+        method: "POST",
+        body,
+        headers: { "Idempotency-Key": idempotencyKey },
+      }),
     mine: (p: {
       status?: OrderStatus;
       month?: string;

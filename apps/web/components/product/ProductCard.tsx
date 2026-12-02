@@ -9,17 +9,15 @@ export default function ProductCard({ product }: { product: Product }) {
   return (
     <Link
       href={`/menu/detail?id=${product.id}`}
-      className={`group flex flex-col overflow-hidden rounded-2xl border bg-white transition hover:shadow-md ${
-        isOutOfStock ? "border-line/70 bg-gray-50/50" : "border-line"
-      }`}
+      className={`group flex flex-col overflow-hidden rounded-2xl border bg-white transition hover:shadow-md ${isOutOfStock ? "border-line/70 bg-gray-50/50" : "border-line"
+        }`}
     >
       <div className="relative overflow-hidden">
         <ProductImage
           src={product.imageUrl}
           alt={product.name}
-          className={`h-36 w-full transition duration-300 group-hover:scale-105 sm:h-52 ${
-            isOutOfStock ? "grayscale contrast-90 opacity-75" : ""
-          }`}
+          className={`h-36 w-full transition duration-300 group-hover:scale-105 sm:h-52 ${isOutOfStock ? "grayscale contrast-90 opacity-75" : ""
+            }`}
         />
         {isOutOfStock ? (
           <span className="absolute left-2 top-2 flex items-center gap-1 rounded-full bg-ink/85 px-2.5 py-1 text-[11px] font-bold text-white backdrop-blur-xs sm:left-3 sm:top-3 sm:px-3 sm:text-xs">
@@ -36,9 +34,8 @@ export default function ProductCard({ product }: { product: Product }) {
           {product.category}
         </span>
         <h3
-          className={`text-sm font-bold sm:text-base ${
-            isOutOfStock ? "text-ink/70" : "text-ink"
-          }`}
+          className={`text-sm font-bold sm:text-base ${isOutOfStock ? "text-ink/70" : "text-ink"
+            }`}
         >
           {product.name}
         </h3>
@@ -47,9 +44,8 @@ export default function ProductCard({ product }: { product: Product }) {
         </p>
         <div className="mt-auto flex flex-wrap items-center justify-between gap-x-2 pt-3">
           <span
-            className={`text-sm font-bold sm:text-base ${
-              isOutOfStock ? "text-muted" : "text-brand"
-            }`}
+            className={`text-sm font-bold sm:text-base ${isOutOfStock ? "text-muted" : "text-brand"
+              }`}
           >
             {vnd(product.price)}
           </span>

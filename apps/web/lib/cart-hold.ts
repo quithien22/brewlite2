@@ -1,6 +1,7 @@
 import { useAuthStore } from "@/store/auth";
 import { MAX_QTY, makeLineKey, productQty, useCartStore } from "@/store/cart";
 import { api, ApiError, type CreateOrderBody } from "./api";
+import { newIdempotencyKey } from "./idempotency";
 import type { CartLine } from "./types";
 
 /**
@@ -256,13 +257,45 @@ export function removeLine(key: string): Promise<void> {
   }).catch(() => {}); // lỗi mạng: lần đồng bộ sau hoặc hết hạn sẽ trả kho
 }
 
+// Idempotency-Key của POST /orders: gắn với nội dung đơn (dấu vân tay). Cùng nội dung → cùng key, nên bấm
+// lại / retry sau lỗi mạng / tải lại trang không tạo đơn thứ hai. Đổi giỏ, mã, điểm hoặc ghi chú → key mới.
+const ORDER_KEY_STORAGE = "brewlite-order-key";
+let orderKeyMemory: { fp: string; key: string } | null = null;
+
+function orderKeyFor(fingerprint: string): string {
+  let saved = orderKeyMemory;
+  if (!saved) {
+    try {
+      const raw = window.localStorage.getItem(ORDER_KEY_STORAGE);
+      if (raw) saved = JSON.parse(raw) as { fp: string; key: string };
+    } catch { /* storage bị chặn: dùng key trong bộ nhớ */ }
+  }
+  if (saved && saved.fp === fingerprint && typeof saved.key === "string") {
+    orderKeyMemory = saved;
+    return saved.key;
+  }
+  const fresh = { fp: fingerprint, key: newIdempotencyKey() };
+  orderKeyMemory = fresh;
+  try {
+    window.localStorage.setItem(ORDER_KEY_STORAGE, JSON.stringify(fresh));
+  } catch { /* vẫn dùng key trong bộ nhớ */ }
+  return fresh.key;
+}
+
+function clearOrderKey() {
+  orderKeyMemory = null;
+  try {
+    window.localStorage.removeItem(ORDER_KEY_STORAGE);
+  } catch { /* ignored */ }
+}
+
 /** Tạo đơn từ giỏ: máy chủ chuyển phần đang giữ sang đơn. */
 export function placeOrder(body: Omit<CreateOrderBody, "cartId">) {
   return run(async () => {
-    const order = await api.orders.create({
-      ...body,
-      cartId: cart().cartId ?? undefined,
-    });
+    const payload: CreateOrderBody = { ...body, cartId: cart().cartId ?? undefined };
+    // Chỉ xóa key khi đơn đã tạo thành công; lỗi mạng/lỗi máy chủ giữ key để retry vẫn idempotent.
+    const order = await api.orders.create(payload, orderKeyFor(JSON.stringify(payload)));
+    clearOrderKey();
     cart().markOrdered(order.id);
     return order;
   });

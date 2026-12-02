@@ -144,6 +144,8 @@ model Order {
   note          String?
   pointsEarned  Int         @default(0)
   pointsAwarded Boolean     @default(false)
+  /// Idempotency-Key của POST /orders: cùng user + cùng key chỉ tạo đúng một đơn (đơn cũ để NULL).
+  idempotencyKey String?
   version       Int         @default(0) // optimistic locking cho state machine
   createdAt     DateTime    @default(now())
   updatedAt     DateTime    @updatedAt
@@ -153,6 +155,7 @@ model Order {
   statusLogs          OrderStatusLog[]
   loyaltyTransactions LoyaltyTransaction[]
 
+  @@unique([userId, idempotencyKey])
   @@index([userId, createdAt])
 }
 

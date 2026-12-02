@@ -151,7 +151,7 @@ Chỉ commit các file `.env.example`, không commit giá trị thật.
 MVP chỉ có vai trò khách hàng. Trạng thái đơn:
 
 - Thanh toán thành công → `PAID`.
-- Khách có thể **hủy và được hoàn tiền** (`REFUNDED`) trong `REFUND_WINDOW_MINUTES` phút (mặc định 5) kể từ lúc thanh toán. Hoàn tiền trả lại tồn kho, mã giảm giá, điểm đã dùng và thu hồi điểm đã cộng.
+- Khách có thể **hủy và được hoàn tiền** (`REFUNDED`) trong `REFUND_WINDOW_MINUTES` phút (mặc định 15) kể từ lúc thanh toán. Hoàn tiền trả lại tồn kho, mã giảm giá, điểm đã dùng và thu hồi điểm đã cộng.
 - Đơn chưa thanh toán quá 15 phút (`ORDER_EXPIRE_MINUTES`) tự hủy.
 
 ## Nghiệp vụ chính
