@@ -46,10 +46,26 @@ export class OrdersService {
    * Giá luôn được tính lại ở server (không tin giá từ client).
    * Toàn bộ trong 1 transaction: giữ hàng + dùng mã + trừ điểm + tạo đơn + nhật ký trạng thái.
    * Lỗi ở bất kỳ bước nào → ROLLBACK toàn bộ.
+   *
+   * Idempotent theo `idempotencyKey` (unique theo userId + key): gửi lại cùng key trả lại đúng
+   * đơn đã tạo, KHÔNG giữ thêm hàng / dùng thêm mã / trừ thêm điểm và không gửi lại sự kiện.
+   * Hai request song song cùng key được xếp hàng bằng advisory lock theo (userId, key),
+   * request đến sau thấy đơn của request đầu và trả lại nó.
    */
-  async create(userId: number, dto: CreateOrderDto) {
+  async create(userId: number, dto: CreateOrderDto, idempotencyKey: string) {
+    let replayed = false;
     const orderId = await this.prisma.$transaction(
       async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`order:${userId}:${idempotencyKey}`}))`;
+        const existing = await tx.order.findFirst({
+          where: { userId, idempotencyKey },
+          select: { id: true },
+        });
+        if (existing) {
+          replayed = true;
+          return existing.id;
+        }
+
         const productIds = [...new Set(dto.items.map((i) => i.productId))];
         const products = await tx.product.findMany({
           where: { id: { in: productIds }, isActive: true },
@@ -153,6 +169,7 @@ export class OrdersService {
         const order = await tx.order.create({
           data: {
             userId,
+            idempotencyKey,
             subtotal,
             discount,
             pointsUsed,
@@ -175,6 +192,8 @@ export class OrdersService {
     );
 
     const created = await this.findOneForUser(userId, orderId);
+    // Replay: đơn đã được tạo (và đã gửi sự kiện) ở lần gọi đầu
+    if (replayed) return created;
     // Gửi sự kiện SAU khi transaction đã commit; lỗi RabbitMQ không làm hỏng việc đặt đơn
     this.events.publish(ORDER_EVENTS.CREATED, {
       orderId,

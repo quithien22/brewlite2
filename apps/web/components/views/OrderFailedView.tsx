@@ -9,15 +9,8 @@ import { api, ApiError } from "@/lib/api";
 import { cancelOrder as cancelCartOrder } from "@/lib/cart-hold";
 import { vnd } from "@/lib/format";
 import { useApi, useRequireAuth } from "@/lib/hooks";
-import { newIdempotencyKey } from "@/lib/idempotency";
-import type { Order, PaymentMethod } from "@/lib/types";
+import type { Order } from "@/lib/types";
 import { useAuthStore } from "@/store/auth";
-import { useCartStore } from "@/store/cart";
-
-const METHODS: { value: PaymentMethod; label: string }[] = [
-  { value: "WALLET", label: "Ví điện tử (MoMo)" },
-  { value: "CARD", label: "Thẻ ngân hàng (VNPay)" },
-];
 
 export default function OrderFailedView({ id }: { id: number }) {
   const router = useRouter();
@@ -29,7 +22,6 @@ export default function OrderFailedView({ id }: { id: number }) {
     [id, ready],
   );
 
-  const [method, setMethod] = useState<PaymentMethod>("WALLET");
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -56,30 +48,8 @@ export default function OrderFailedView({ id }: { id: number }) {
   const reason =
     order.payment?.failureReason ?? "Giao dịch chưa hoàn tất. Bạn chưa bị trừ tiền.";
 
-  async function retry() {
-    if (!order || busy) return;
-    setBusy(true);
-    setActionError(null);
-    try {
-      // Mỗi lần thử lại là một giao dịch mới nên dùng Idempotency-Key mới
-      const res = await api.payments.pay(
-        { orderId: order.id, method },
-        newIdempotencyKey(),
-      );
-      if (res.success) {
-        const cart = useCartStore.getState();
-        if (cart.pendingOrderId === order.id) cart.clear();
-        api.auth.me().then(setUser).catch(() => {});
-        router.replace(`/orders/success?id=${order.id}`);
-        return;
-      }
-      setActionError(res.payment.failureReason ?? "Thanh toán chưa thành công");
-      reload();
-    } catch (err) {
-      setActionError(err instanceof ApiError ? err.message : "Đã có lỗi xảy ra");
-    }
-    setBusy(false);
-  }
+  // "Thử lại" là <Link href="/checkout">: khách quay về trang thanh toán, chọn lại Ví / Thẻ
+  // rồi bấm thanh toán (Idempotency-Key mới được sinh ở CheckoutView), đúng sơ đồ Activity-01b.
 
   async function cancelOrder() {
     if (!order || busy) return;
@@ -121,29 +91,6 @@ export default function OrderFailedView({ id }: { id: number }) {
           Giỏ hàng của bạn vẫn được giữ nguyên và chưa bị trừ tiền.
         </p>
 
-        <fieldset className="mt-6 text-left" disabled={busy}>
-          <legend className="mb-2 text-sm font-bold text-ink">Thử lại bằng</legend>
-          <div className="flex flex-col gap-2 sm:flex-row">
-            {METHODS.map((m) => (
-              <label
-                key={m.value}
-                className={`flex min-h-[48px] flex-1 cursor-pointer items-center gap-3 rounded-lg border px-4 py-3 text-sm font-semibold ${
-                  method === m.value ? "border-brand bg-cream" : "border-line"
-                }`}
-              >
-                <input
-                  type="radio"
-                  name="retry-method"
-                  checked={method === m.value}
-                  onChange={() => setMethod(m.value)}
-                  className="h-5 w-5 accent-[#6F4E37]"
-                />
-                {m.label}
-              </label>
-            ))}
-          </div>
-        </fieldset>
-
         {actionError && (
           <div role="alert" className="mt-4 rounded-lg bg-[#FBE7E7] px-4 py-3 text-sm text-danger">
             {actionError}
@@ -151,9 +98,9 @@ export default function OrderFailedView({ id }: { id: number }) {
         )}
 
         <div className="mt-6 flex flex-col gap-3">
-          <button onClick={retry} disabled={busy} className={`${btnPrimary} w-full py-4`}>
-            {busy ? "Đang xử lý..." : `Thử thanh toán lại · ${vnd(order.total)}`}
-          </button>
+          <Link href="/checkout" className={`${btnPrimary} w-full py-4`}>
+            Thử lại · chọn lại phương thức thanh toán
+          </Link>
           <div className="flex flex-col gap-3 sm:flex-row">
             <Link href="/cart" className={`${btnOutline} flex-1`}>
               Quay lại giỏ hàng
